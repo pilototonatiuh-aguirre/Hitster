@@ -28,6 +28,18 @@ button { cursor:pointer; margin:4px 4px 4px 0; }
 .player iframe { width:100%; border:0; border-radius:12px; }
 .notice { background:#4a3a14; padding:10px; border-radius:10px; }
 .muted { color:var(--muted); } .ok { color:#6ee7a0; font-weight:700; } .bad { color:#ff8a8a; font-weight:700; }
+button:disabled { opacity:.45; cursor:default; }
+button:active:not(:disabled) { transform:scale(.97); }
+.mute { float:right; }
+.flip { animation:flip .7s ease-out; }
+.shake { animation:shake .5s; }
+.winner { font-size:1.5rem; text-align:center; animation:pulse 1s 3; }
+.confetti { position:fixed; top:-12px; width:9px; height:14px; pointer-events:none; animation:fall 2.6s ease-in forwards; }
+@keyframes flip { from { transform:rotateY(90deg) scale(.8); } to { transform:none; } }
+@keyframes shake { 20%,60% { transform:translateX(-10px); } 40%,80% { transform:translateX(10px); } }
+@keyframes pulse { 50% { transform:scale(1.12); } }
+@keyframes fall { to { transform:translateY(105vh) rotate(720deg); } }
+@media (prefers-reduced-motion: reduce) { .flip,.shake,.winner { animation:none; } }
 a { color:var(--accent); display:inline-block; margin:6px 0; }
 </style>
 </head>
@@ -70,15 +82,56 @@ function newGame(names, songs, rnd = Math.random) {
   return { players, deck, turn: 0, current: deck.pop(), phase: 'listen', result: null, winner: null };
 }
 
+const MAX_TOKENS = 5;
+
+// Quién puede retar: cualquier otro jugador con al menos una ficha.
+function challengers(state) {
+  return state.players.map((p, i) => i).filter((i) => i !== state.turn && state.players[i].tokens > 0);
+}
+
 function place(state, gap) {
   if (state.phase !== 'listen') return state;
+  state.pick = gap;
+  state.challenge = null;
+  state.phase = 'challenge';
+  return challengers(state).length ? state : resolve(state);
+}
+
+function challenge(state, who, gap) {
+  if (state.phase !== 'challenge' || !challengers(state).includes(who) || gap === state.pick) return state;
+  state.players[who].tokens -= 1;
+  state.challenge = { who, gap };
+  return resolve(state);
+}
+
+// Revela: si el turno acierta, gana la carta; si falla y el reto acierta, se la lleva el retador.
+function resolve(state) {
+  if (state.phase !== 'challenge') return state;
   const player = state.players[state.turn];
   const card = state.current;
-  const ok = isValidPlacement(player.timeline, card.anio, gap);
-  if (ok) player.timeline.splice(gap, 0, card);
+  const ok = isValidPlacement(player.timeline, card.anio, state.pick);
+  let stolenBy = null, taker = null;
+  if (ok) {
+    player.timeline.splice(state.pick, 0, card);
+    taker = player;
+  } else if (state.challenge && isValidPlacement(player.timeline, card.anio, state.challenge.gap)) {
+    taker = state.players[state.challenge.who];
+    const at = taker.timeline.filter((c) => c.anio <= card.anio).length;
+    taker.timeline.splice(at, 0, card);
+    stolenBy = taker.name;
+  }
   state.phase = 'result';
-  state.result = { ok };
-  if (player.timeline.length >= META) state.winner = player.name;
+  state.result = { ok, stolenBy, bonus: false };
+  if (taker && taker.timeline.length >= META) state.winner = taker.name;
+  return state;
+}
+
+// Una ficha por decir canción y artista (lo confirman los jugadores).
+function bonus(state) {
+  const player = state.players[state.turn];
+  if (state.phase !== 'result' || state.result.bonus || player.tokens >= MAX_TOKENS) return state;
+  player.tokens += 1;
+  state.result.bonus = true;
   return state;
 }
 
@@ -96,9 +149,12 @@ function nextTurn(state) {
   return state;
 }
 
-// Cambia la canción sin penalizar (video bloqueado, sin audio, etc.)
-function skipSong(state) {
-  if (state.phase === 'listen' && state.deck.length) state.current = state.deck.pop();
+// Cambiar canción cuesta 1 ficha; es gratis si falló el audio.
+function skipSong(state, free = false) {
+  const player = state.players[state.turn];
+  if (state.phase !== 'listen' || !state.deck.length || (!free && player.tokens < 1)) return state;
+  if (!free) player.tokens -= 1;
+  state.current = state.deck.pop();
   return state;
 }
 
@@ -171,6 +227,53 @@ function exportCatalog(songs) {
   document.body.appendChild(a);
   a.click();
   a.remove();
+}
+
+// Sonidos generados con Web Audio (sin archivos) y confeti.
+
+let ctx;
+let muted = store.get('muted', false);
+function toggleMute() { muted = !muted; store.set('muted', muted); }
+
+const TUNES = {
+  tap: [[440, 0, .07]],
+  ok: [[523, 0, .12], [659, .1, .12], [784, .2, .25]],
+  bad: [[220, 0, .18], [165, .17, .35]],
+  token: [[988, 0, .08], [1319, .08, .2]],
+  win: [[523, 0, .15], [659, .15, .15], [784, .3, .15], [1047, .45, .5]],
+};
+
+function sound(name) {
+  if (muted) return;
+  try {
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume();
+    TUNES[name].forEach(([freq, start, len]) => {
+      const osc = ctx.createOscillator(), gain = ctx.createGain(), t = ctx.currentTime + start;
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(.2, t);
+      gain.gain.exponentialRampToValueAtTime(.001, t + len);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + len);
+    });
+  } catch { /* sin audio */ }
+}
+
+function confetti() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const colors = ['#ffb627', '#6ee7a0', '#ff8a8a', '#7cc7ff', '#f4f1ff'];
+  for (let i = 0; i < 80; i++) {
+    const p = document.createElement('i');
+    p.className = 'confetti';
+    p.style.left = Math.random() * 100 + 'vw';
+    p.style.background = colors[i % colors.length];
+    p.style.animationDelay = Math.random() * .8 + 's';
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 3800);
+  }
 }
 
 // Fuentes de audio. Para agregar otra: añade una entrada en PLATFORMS y un caso en mount().
@@ -299,7 +402,7 @@ let catalog = { songs: [], errors: [], source: '' };
 let game = store.get('game');
 let names = store.get('names', ['Jugador 1', 'Jugador 2']);
 let platform = store.get('platform', 'preview');
-let failed = [], revealed = false, armed = false, message = '';
+let failed = [], revealed = false, armed = false, message = '', rival = null, animate = false;
 
 function el(tag, props = {}, ...kids) {
   const n = Object.assign(document.createElement(tag), props);
@@ -308,7 +411,7 @@ function el(tag, props = {}, ...kids) {
 }
 const btn = (label, onclick, className = '') => el('button', { textContent: label, onclick, className });
 const save = () => (game ? store.set('game', game) : store.del('game'));
-const resetCard = () => { failed = []; revealed = false; armed = false; };
+const resetCard = () => { failed = []; revealed = false; armed = false; rival = null; };
 
 function render() {
   const old = app.querySelector('.player');
@@ -323,7 +426,9 @@ function header() {
   const select = el('select', { onchange: (e) => { platform = e.target.value; store.set('platform', platform); resetCard(); render(); } },
     Object.entries(PLATFORMS).map(([value, p]) => el('option', { value, textContent: p.label })));
   select.value = platform;
-  return el('header', {}, el('h1', { textContent: '🎵 Línea del Tiempo' }), el('label', {}, 'Fuente: ', select));
+  const mute = btn(muted ? '🔇' : '🔊', () => { toggleMute(); render(); }, 'mute');
+  mute.ariaLabel = 'Sonidos del juego';
+  return el('header', {}, mute, el('h1', { textContent: '🎵 Línea del Tiempo' }), el('label', {}, 'Fuente: ', select));
 }
 
 function setupView() {
@@ -341,7 +446,7 @@ function setupView() {
     el('section', {}, el('h2', { textContent: 'Jugadores' }), rows,
       btn('+ Agregar jugador', () => { names.push(`Jugador ${names.length + 1}`); store.set('names', names); render(); }),
       btn('Empezar partida', () => {
-        try { game = newGame(names.map((n, i) => n.trim() || `Jugador ${i + 1}`), catalog.songs); message = ''; resetCard(); save(); }
+        try { game = newGame(names.map((n, i) => n.trim() || `Jugador ${i + 1}`), catalog.songs); message = ''; resetCard(); save(); sound('token'); }
         catch (err) { message = err.message; }
         render();
       }, 'primary')),
@@ -385,43 +490,81 @@ function card(c) {
   return el('div', { className: 'card' }, el('b', { textContent: c.anio }), el('span', { textContent: c.titulo }), el('small', { textContent: c.artista }));
 }
 
+const gapLabel = (t, i) => (i === 0 ? `Antes de ${t[0].anio}` : i === t.length ? `Después de ${t[i - 1].anio}` : `Entre ${t[i - 1].anio} y ${t[i].anio}`);
+
+// Sonido y confeti según lo que acaba de pasar
+function celebrate() {
+  animate = true;
+  if (game.winner) { sound('win'); setTimeout(confetti, 0); } else sound(game.result.ok || game.result.stolenBy ? 'ok' : 'bad');
+}
+
+function listenView(top) {
+  const me = game.players[game.turn];
+  // La respuesta solo entra al DOM al pedirla
+  const hint = el('div', {}, revealed ? card(game.current) : null);
+  const toggle = btn(revealed ? 'Ocultar pista' : 'Revelar (spoiler)', () => {
+    revealed = !revealed;
+    toggle.textContent = revealed ? 'Ocultar pista' : 'Revelar (spoiler)';
+    hint.textContent = '';
+    if (revealed) hint.append(card(game.current));
+  });
+  const change = (free) => { skipSong(game, free); resetCard(); save(); sound('tap'); render(); };
+  const skip = btn('Cambiar canción (1 🪙)', () => change(false));
+  skip.disabled = me.tokens < 1;
+  const broken = failed.length || !chooseSource(game.current, platform, failed);
+  top.append(playerBox(), djLink() || '', el('p', { className: 'muted', textContent: 'Antes de elegir, di en voz alta canción y artista: vale 1 ficha.' }),
+    toggle, skip, broken ? btn('Falló el audio: cambiar gratis', () => change(true)) : '', hint);
+}
+
+function challengeView(top) {
+  const me = game.players[game.turn];
+  const t = me.timeline;
+  top.append(el('p', { className: 'notice', textContent: `${me.name} eligió: ${gapLabel(t, game.pick)}. ¿Alguien reta? Cuesta 1 🪙 y se elige otro hueco.` }));
+  if (rival === null) {
+    challengers(game).forEach((i) => top.append(btn(`Reta ${game.players[i].name}`, () => { rival = i; sound('tap'); render(); })));
+  } else {
+    top.append(el('p', { textContent: `${game.players[rival].name}, ¿dónde va?` }));
+    for (let i = 0; i <= t.length; i++) {
+      if (i !== game.pick) top.append(btn(gapLabel(t, i), () => { challenge(game, rival, i); rival = null; celebrate(); save(); render(); }, 'gap'));
+    }
+    top.append(btn('Cancelar reto', () => { rival = null; render(); }, 'link'));
+  }
+  top.append(btn('Nadie reta: revelar', () => { resolve(game); rival = null; celebrate(); save(); render(); }, 'primary'));
+}
+
+function resultView(top) {
+  const me = game.players[game.turn];
+  const { ok, stolenBy, bonus: given } = game.result;
+  const text = ok ? '✅ ¡Correcto! La carta es tuya.' : stolenBy ? `🔥 No iba ahí. ¡${stolenBy} se roba la carta!` : '❌ No va ahí. La carta se descarta.';
+  const link = el('a', { target: '_blank', rel: 'noopener', textContent: 'Escúchala en Apple Music', hidden: true });
+  findPreview(game.current).then((p) => { if (p.store) { link.href = p.store; link.hidden = false; } }).catch(() => {});
+  const shown = card(game.current);
+  if (animate) shown.classList.add(ok || stolenBy ? 'flip' : 'shake');
+  animate = false;
+  const extra = btn(given ? 'Ficha entregada 🪙' : `${me.name} dijo canción y artista: +1 🪙`, () => { bonus(game); sound('token'); save(); render(); });
+  extra.disabled = given || me.tokens >= 5;
+  top.append(el('p', { className: ok || stolenBy ? 'ok' : 'bad', textContent: text }), shown, link, extra);
+  if (!game.winner) top.append(btn('Siguiente turno', () => { nextTurn(game); resetCard(); save(); sound(game.winner ? 'win' : 'tap'); render(); if (game.winner) confetti(); }, 'primary'));
+}
+
 function gameView() {
   const me = game.players[game.turn];
-  const listening = game.phase === 'listen';
   const scores = el('ul', { className: 'scores' }, game.players.map((p, i) =>
-    el('li', { className: i === game.turn ? 'active' : '', textContent: `${p.name}: ${p.timeline.length}/${META}` })));
-
+    el('li', { className: i === game.turn ? 'active' : '', textContent: `${p.name}: ${p.timeline.length}/${META} · ${p.tokens} 🪙` })));
   const top = el('section', {}, el('h2', { textContent: `Turno de ${me.name}` }));
-  if (listening) {
-    // La respuesta solo entra al DOM al pedirla
-    const hint = el('div', {}, revealed ? card(game.current) : null);
-    const toggle = btn(revealed ? 'Ocultar pista' : 'Revelar (spoiler)', () => {
-      revealed = !revealed;
-      toggle.textContent = revealed ? 'Ocultar pista' : 'Revelar (spoiler)';
-      hint.textContent = '';
-      if (revealed) hint.append(card(game.current));
-    });
-    top.append(playerBox(), djLink() || '', toggle,
-      btn('Cambiar canción', () => { skipSong(game); resetCard(); save(); render(); }), hint);
-  } else {
-    const link = el('a', { target: '_blank', rel: 'noopener', textContent: 'Escúchala en Apple Music', hidden: true });
-    findPreview(game.current).then((p) => { if (p.store) { link.href = p.store; link.hidden = false; } }).catch(() => {});
-    top.append(el('p', { className: game.result.ok ? 'ok' : 'bad', textContent: game.result.ok ? '✅ ¡Correcto! La carta es tuya.' : '❌ No va ahí. La carta se descarta.' }), card(game.current), link);
-    if (!game.winner) top.append(btn('Siguiente turno', () => { nextTurn(game); resetCard(); save(); render(); }, 'primary'));
-  }
-  if (game.winner) top.append(el('p', { className: 'ok', textContent: `🏆 Gana ${game.winner}` }));
+  ({ listen: listenView, challenge: challengeView, result: resultView })[game.phase](top);
+  if (game.winner) top.append(el('p', { className: 'ok winner', textContent: `🏆 Gana ${game.winner}` }));
 
   const line = el('div', { className: 'timeline' });
   const t = me.timeline;
   for (let i = 0; i <= t.length; i++) {
-    if (listening) {
-      const label = i === 0 ? `Antes de ${t[0].anio}` : i === t.length ? `Después de ${t[i - 1].anio}` : `Aquí: ${t[i - 1].anio}–${t[i].anio}`;
-      line.append(btn(label, () => { place(game, i); save(); render(); }, 'gap'));
+    if (game.phase === 'listen') {
+      line.append(btn(gapLabel(t, i), () => { place(game, i); if (game.phase === 'result') celebrate(); else sound('tap'); save(); render(); }, 'gap'));
     }
     if (i < t.length) line.append(card(t[i]));
   }
 
-  return [scores, top, el('section', {}, el('h2', { textContent: 'Tu línea de tiempo' }), line),
+  return [scores, top, el('section', {}, el('h2', { textContent: `Línea de tiempo de ${me.name}` }), line),
     btn(game.winner ? 'Nueva partida' : 'Reiniciar partida', () => {
       if (game.winner || confirm('¿Borrar la partida actual?')) { game = null; resetCard(); save(); render(); }
     })];
