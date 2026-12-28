@@ -31,6 +31,7 @@ button { cursor:pointer; margin:4px 4px 4px 0; }
 button:disabled { opacity:.45; cursor:default; }
 button:active:not(:disabled) { transform:scale(.97); }
 .mute { float:right; }
+.wide { width:100%; }
 .flip { animation:flip .7s ease-out; }
 .shake { animation:shake .5s; }
 .winner { font-size:1.5rem; text-align:center; animation:pulse 1s 3; }
@@ -512,7 +513,7 @@ function listenView(top) {
   const skip = btn('Cambiar canción (1 🪙)', () => change(false));
   skip.disabled = me.tokens < 1;
   const broken = failed.length || !chooseSource(game.current, platform, failed);
-  top.append(playerBox(), djLink() || '', el('p', { className: 'muted', textContent: 'Antes de elegir, di en voz alta canción y artista: vale 1 ficha.' }),
+  top.append(playerBox(), djLink() || '', el('p', { className: 'muted', textContent: 'Antes de elegir, di en voz alta canción y artista: si aciertas, ganas 1 ficha.' }),
     toggle, skip, broken ? btn('Falló el audio: cambiar gratis', () => change(true)) : '', hint);
 }
 
@@ -541,9 +542,23 @@ function resultView(top) {
   const shown = card(game.current);
   if (animate) shown.classList.add(ok || stolenBy ? 'flip' : 'shake');
   animate = false;
-  const extra = btn(given ? 'Ficha entregada 🪙' : `${me.name} dijo canción y artista: +1 🪙`, () => { bonus(game); sound('token'); save(); render(); });
-  extra.disabled = given || me.tokens >= 5;
-  top.append(el('p', { className: ok || stolenBy ? 'ok' : 'bad', textContent: text }), shown, link, extra);
+  top.append(el('p', { className: ok || stolenBy ? 'ok' : 'bad', textContent: text }), shown, link);
+  // El grupo decide a mano; no se pasa de turno sin contestar
+  const answer = (yes) => {
+    if (yes) { bonus(game); sound('token'); } else sound('tap');
+    game.result.answered = yes ? 'si' : 'no';
+    save(); render();
+  };
+  if (!game.result.answered && !game.winner) {
+    top.append(el('h2', { textContent: `¿${me.name} dijo bien la canción y el artista?` }),
+      btn('✅ Sí, acertó (+1 🪙)', () => answer(true), 'primary'),
+      btn('❌ No acertó', () => answer(false), 'wide'));
+    return;
+  }
+  if (game.result.answered) {
+    top.append(el('p', { textContent: given ? '🪙 +1 ficha por canción y artista.'
+      : game.result.answered === 'si' ? 'Acertó, pero ya tiene el máximo de 5 fichas.' : 'Sin ficha extra.' }));
+  }
   if (!game.winner) top.append(btn('Siguiente turno', () => { nextTurn(game); resetCard(); save(); sound(game.winner ? 'win' : 'tap'); render(); if (game.winner) confetti(); }, 'primary'));
 }
 
