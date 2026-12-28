@@ -1,0 +1,3 @@
+{ "name": "Línea del Tiempo Musical", "short_name": "Línea", "start_url": "./", "display": "standalone",
+  "background_color": "#14121f", "theme_color": "#14121f",
+  "icons": [ { "src": "icons/icon.png", "sizes": "512x512", "type": "image/png" } ] }
