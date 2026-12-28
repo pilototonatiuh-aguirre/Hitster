@@ -5,12 +5,437 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Línea del Tiempo Musical</title>
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="icons/icon.png">
-  <link rel="stylesheet" href="css/styles.css">
+  <style>
+:root { --bg:#14121f; --panel:#221e35; --text:#f4f1ff; --muted:#aaa3c7; --accent:#ffb627; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.4 -apple-system,system-ui,sans-serif; }
+main { max-width:560px; margin:auto; padding:16px; padding-bottom:40px; }
+h1 { font-size:1.4rem; margin:0 0 8px; } h2 { font-size:1.05rem; margin:0 0 10px; }
+section { background:var(--panel); border-radius:14px; padding:14px; margin:12px 0; }
+button, select, input { font:inherit; color:var(--text); background:#35304f; border:0; border-radius:10px; padding:11px 14px; }
+button { cursor:pointer; margin:4px 4px 4px 0; }
+.primary { background:var(--accent); color:#1b1400; font-weight:700; width:100%; }
+.big { width:100%; font-size:1.3rem; padding:20px; background:var(--accent); color:#1b1400; }
+.link { background:none; text-decoration:underline; color:var(--muted); }
+.row { display:flex; margin-bottom:6px; } .row input { flex:1; min-width:0; margin-right:6px; }
+.scores { display:flex; flex-wrap:wrap; list-style:none; padding:0; }
+.scores li { padding:6px 10px; border-radius:20px; margin:0 6px 6px 0; background:var(--panel); }
+.scores .active { outline:2px solid var(--accent); }
+.card { display:flex; flex-direction:column; align-items:center; text-align:center; background:var(--text); color:#1c1830; border-radius:12px; padding:10px; margin:6px 0; }
+.card b { font-size:1.8rem; }
+.gap { display:block; width:100%; background:none; border:2px dashed var(--accent); color:var(--accent); }
+.player iframe { width:100%; border:0; border-radius:12px; }
+.notice { background:#4a3a14; padding:10px; border-radius:10px; }
+.muted { color:var(--muted); } .ok { color:#6ee7a0; font-weight:700; } .bad { color:#ff8a8a; font-weight:700; }
+a { color:var(--accent); display:inline-block; margin:6px 0; }
+</style>
 </head>
 <body>
   <main id="app">Cargando…</main>
-  <script type="module" src="js/app.js"></script>
+  <script>window.onerror=function(m){document.getElementById('app').textContent='Error: '+m;};</script>
+  <script type="module">
+const CANCIONES = {"canciones": [{"id": "s001", "titulo": "Johnny B. Goode", "artista": "Chuck Berry", "anio": 1958, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "rock"}, {"id": "s002", "titulo": "Stand by Me", "artista": "Ben E. King", "anio": 1961, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "soul"}, {"id": "s003", "titulo": "I Want to Hold Your Hand", "artista": "The Beatles", "anio": 1963, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "pop"}, {"id": "s004", "titulo": "(I Can't Get No) Satisfaction", "artista": "The Rolling Stones", "anio": 1965, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "rock"}, {"id": "s005", "titulo": "Respect", "artista": "Aretha Franklin", "anio": 1967, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "soul"}, {"id": "s006", "titulo": "Imagine", "artista": "John Lennon", "anio": 1971, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "pop"}, {"id": "s007", "titulo": "Superstition", "artista": "Stevie Wonder", "anio": 1972, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "funk"}, {"id": "s008", "titulo": "Bohemian Rhapsody", "artista": "Queen", "anio": 1975, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "rock"}, {"id": "s009", "titulo": "Hotel California", "artista": "Eagles", "anio": 1976, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "rock"}, {"id": "s010", "titulo": "Dancing Queen", "artista": "ABBA", "anio": 1976, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "pop"}, {"id": "s011", "titulo": "Stayin' Alive", "artista": "Bee Gees", "anio": 1977, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "disco"}, {"id": "s012", "titulo": "I Will Survive", "artista": "Gloria Gaynor", "anio": 1978, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "disco"}, {"id": "s013", "titulo": "Billie Jean", "artista": "Michael Jackson", "anio": 1982, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "pop"}, {"id": "s014", "titulo": "Africa", "artista": "Toto", "anio": 1982, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "pop"}, {"id": "s015", "titulo": "Like a Virgin", "artista": "Madonna", "anio": 1984, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "pop"}, {"id": "s016", "titulo": "Take On Me", "artista": "a-ha", "anio": 1985, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "pop"}, {"id": "s017", "titulo": "Livin' on a Prayer", "artista": "Bon Jovi", "anio": 1986, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "rock"}, {"id": "s018", "titulo": "Sweet Child o' Mine", "artista": "Guns N' Roses", "anio": 1987, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "rock"}, {"id": "s019", "titulo": "Smells Like Teen Spirit", "artista": "Nirvana", "anio": 1991, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "rock"}, {"id": "s020", "titulo": "La Flaca", "artista": "Jarabe de Palo", "anio": 1996, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "latino"}, {"id": "s021", "titulo": "Wannabe", "artista": "Spice Girls", "anio": 1996, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "pop"}, {"id": "s022", "titulo": "...Baby One More Time", "artista": "Britney Spears", "anio": 1998, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "pop"}, {"id": "s023", "titulo": "Livin' la Vida Loca", "artista": "Ricky Martin", "anio": 1999, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "latino"}, {"id": "s024", "titulo": "In the End", "artista": "Linkin Park", "anio": 2000, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "rock"}, {"id": "s025", "titulo": "Hey Ya!", "artista": "OutKast", "anio": 2003, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "pop"}, {"id": "s026", "titulo": "Gasolina", "artista": "Daddy Yankee", "anio": 2004, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "reggaeton"}, {"id": "s027", "titulo": "Hips Don't Lie", "artista": "Shakira", "anio": 2006, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "latino"}, {"id": "s028", "titulo": "Rehab", "artista": "Amy Winehouse", "anio": 2006, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "soul"}, {"id": "s029", "titulo": "Poker Face", "artista": "Lady Gaga", "anio": 2008, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "pop"}, {"id": "s030", "titulo": "Rolling in the Deep", "artista": "Adele", "anio": 2010, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "pop"}, {"id": "s031", "titulo": "Get Lucky", "artista": "Daft Punk", "anio": 2013, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "disco"}, {"id": "s032", "titulo": "Uptown Funk", "artista": "Mark Ronson", "anio": 2014, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "funk"}, {"id": "s033", "titulo": "Shape of You", "artista": "Ed Sheeran", "anio": 2017, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "pop"}, {"id": "s034", "titulo": "Despacito", "artista": "Luis Fonsi", "anio": 2017, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "latino"}, {"id": "s035", "titulo": "Blinding Lights", "artista": "The Weeknd", "anio": 2019, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "pop"}, {"id": "s036", "titulo": "As It Was", "artista": "Harry Styles", "anio": 2022, "spotify_id": "", "apple_url": "", "youtube_id": "", "genero": "pop"}]};
+// Lo único que normalmente editas aquí.
+const CONFIG = {
+  // Pega la URL /exec de tu Apps Script. Vacío = usa data/canciones.json
+  SHEET_URL: '',
+  PAIS_ITUNES: 'MX',
+};
+
+// Motor del juego: funciones puras, sin DOM. Aquí viven las reglas.
+const META = 10;
+
+function shuffle(list, rnd = Math.random) {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// gap = índice del hueco (0 = antes de todas). Los empates de año son válidos a ambos lados.
+function isValidPlacement(timeline, year, gap) {
+  const left = timeline[gap - 1];
+  const right = timeline[gap];
+  return (!left || left.anio <= year) && (!right || year <= right.anio);
+}
+
+function newGame(names, songs, rnd = Math.random) {
+  if (names.length < 1) throw new Error('Agrega al menos un jugador.');
+  if (songs.length < names.length + 1) throw new Error('No hay suficientes canciones para empezar.');
+  const deck = shuffle(songs, rnd);
+  const players = names.map((name) => ({ name, timeline: [deck.pop()], tokens: 2 })); // tokens: para reglas de fiesta
+  return { players, deck, turn: 0, current: deck.pop(), phase: 'listen', result: null, winner: null };
+}
+
+function place(state, gap) {
+  if (state.phase !== 'listen') return state;
+  const player = state.players[state.turn];
+  const card = state.current;
+  const ok = isValidPlacement(player.timeline, card.anio, gap);
+  if (ok) player.timeline.splice(gap, 0, card);
+  state.phase = 'result';
+  state.result = { ok };
+  if (player.timeline.length >= META) state.winner = player.name;
+  return state;
+}
+
+function nextTurn(state) {
+  if (state.phase !== 'result' || state.winner) return state;
+  if (!state.deck.length) {
+    const best = Math.max(...state.players.map((p) => p.timeline.length));
+    state.winner = state.players.filter((p) => p.timeline.length === best).map((p) => p.name).join(' y ');
+    return state;
+  }
+  state.turn = (state.turn + 1) % state.players.length;
+  state.current = state.deck.pop();
+  state.phase = 'listen';
+  state.result = null;
+  return state;
+}
+
+// Cambia la canción sin penalizar (video bloqueado, sin audio, etc.)
+function skipSong(state) {
+  if (state.phase === 'listen' && state.deck.length) state.current = state.deck.pop();
+  return state;
+}
+
+// Catálogo: Google Sheets -> caché en localStorage -> data/canciones.json
+
+const store = {
+  get(k, def = null) {
+    try { const v = localStorage.getItem('ht_' + k); return v ? JSON.parse(v) : def; } catch { return def; }
+  },
+  set(k, v) { try { localStorage.setItem('ht_' + k, JSON.stringify(v)); } catch { /* lleno o modo privado */ } },
+  del(k) { try { localStorage.removeItem('ht_' + k); } catch { /* sin acceso */ } },
+};
+
+const text = (v) => String(v == null ? '' : v).trim();
+
+function normalize(raw) {
+  const rows = Array.isArray(raw) ? raw : raw && raw.canciones;
+  if (!Array.isArray(rows)) throw new Error('El JSON no contiene una lista "canciones".');
+  const songs = [], errors = [], seen = new Set();
+  rows.forEach((r, i) => {
+    r = r || {};
+    const s = {};
+    ['id', 'titulo', 'artista', 'spotify_id', 'apple_url', 'youtube_id', 'genero'].forEach((k) => (s[k] = text(r[k])));
+    s.anio = Number(r.anio);
+    const fila = `Fila ${i + 2}`;
+    if (!s.id || !s.titulo || !s.artista) errors.push(`${fila}: falta id, titulo o artista`);
+    else if (!Number.isInteger(s.anio) || s.anio < 1900 || s.anio > 2100) errors.push(`${fila}: año inválido`);
+    else if (seen.has(s.id)) errors.push(`${fila}: id repetido (${s.id})`);
+    else { seen.add(s.id); songs.push(s); }
+  });
+  if (!songs.length) throw new Error('No hay ninguna canción válida.');
+  return { songs, errors };
+}
+
+async function getJSON(url) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12000);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json(); // si llega HTML, el despliegue no es público
+    if (data.error) throw new Error(data.error);
+    return data;
+  } finally { clearTimeout(timer); }
+}
+
+async function loadCatalog({ refresh = false } = {}) {
+  const cached = store.get('catalog');
+  if (cached && cached.imported && !refresh) return { ...cached, source: 'JSON importado' };
+  try {
+    const result = normalize(CONFIG.SHEET_URL ? await getJSON(CONFIG.SHEET_URL) : CANCIONES);
+    store.set('catalog', result);
+    return { ...result, source: CONFIG.SHEET_URL ? 'Google Sheets' : 'archivo local' };
+  } catch (e) {
+    if (cached) return { ...cached, source: 'caché', warning: 'No se pudo actualizar: ' + e.message };
+    throw e;
+  }
+}
+
+function importCatalog(jsonText) {
+  const result = { ...normalize(JSON.parse(jsonText)), imported: true };
+  store.set('catalog', result);
+  return result;
+}
+
+function exportCatalog(songs) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ canciones: songs }, null, 2)], { type: 'application/json' }));
+  a.download = 'canciones.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+// Fuentes de audio. Para agregar otra: añade una entrada en PLATFORMS y un caso en mount().
+
+const appleEmbed = (url) =>
+  /^https:\/\/music\.apple\.com\//.test(url) ? url.replace('//music.', '//embed.music.') : '';
+
+const PLATFORMS = {
+  preview: { label: 'Vista previa 30 s (sin spoilers)', has: () => true },
+  youtube: { label: 'YouTube', has: (s) => /^[\w-]{11}$/.test(s.youtube_id) },
+  spotify: { label: 'Spotify', has: (s) => /^[A-Za-z0-9]{22}$/.test(s.spotify_id) },
+  apple: { label: 'Apple Music', has: (s) => !!appleEmbed(s.apple_url) },
+};
+
+// Orden: la elegida, luego vista previa, luego el resto. `failed` = fuentes que ya fallaron.
+function chooseSource(song, preferred, failed = []) {
+  const order = [preferred, 'preview', 'youtube', 'spotify', 'apple'];
+  return order.find((p) => PLATFORMS[p] && !failed.includes(p) && PLATFORMS[p].has(song)) || null;
+}
+
+// iTunes Search por JSONP: no requiere llaves ni depende de CORS.
+function jsonp(url) {
+  return new Promise((resolve, reject) => {
+    const name = 'itn' + Date.now() + Math.floor(Math.random() * 1e6);
+    const script = document.createElement('script');
+    const done = () => { clearTimeout(timer); window[name] = () => {}; script.remove(); };
+    const timer = setTimeout(() => { done(); reject(new Error('timeout')); }, 8000);
+    window[name] = (data) => { done(); resolve(data); };
+    script.onerror = () => { done(); reject(new Error('red')); };
+    script.src = url + '&callback=' + name;
+    document.head.appendChild(script);
+  });
+}
+
+const plain = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+
+function pickPreview(results, song) {
+  const title = plain(song.titulo), artist = plain(song.artista);
+  return (results || []).find((r) => r.previewUrl && plain(r.trackName || '').startsWith(title) &&
+    (plain(r.artistName || '').includes(artist) || artist.includes(plain(r.artistName || '-'))));
+}
+
+async function findPreview(song) {
+  const cache = store.get('previews', {});
+  if (cache[song.id]) return cache[song.id];
+  const q = encodeURIComponent(`${song.artista} ${song.titulo}`);
+  const data = await jsonp(`https://itunes.apple.com/search?term=${q}&media=music&entity=song&limit=15&country=${CONFIG.PAIS_ITUNES}`);
+  const hit = pickPreview(data.results, song);
+  if (!hit) throw new Error('sin vista previa');
+  cache[song.id] = { url: hit.previewUrl, store: hit.trackViewUrl };
+  store.set('previews', cache);
+  return cache[song.id];
+}
+
+let ytReady;
+function loadYouTube() {
+  if (!ytReady) {
+    ytReady = new Promise((resolve, reject) => {
+      window.onYouTubeIframeAPIReady = () => resolve(window.YT);
+      const s = document.createElement('script');
+      s.src = 'https://www.youtube.com/iframe_api';
+      s.onerror = () => { ytReady = null; reject(new Error('YouTube no cargó')); };
+      document.head.appendChild(s);
+    });
+  }
+  return ytReady;
+}
+
+function button(label, onClick) {
+  const b = document.createElement('button');
+  b.textContent = label;
+  b.onclick = onClick;
+  return b;
+}
+
+// Dibuja el reproductor en `box`. onFail() pide el siguiente fallback.
+async function mount(box, source, song, onFail) {
+  box.textContent = 'Cargando…';
+  const alive = () => box.isConnected; // ignora respuestas de turnos anteriores
+  try {
+    if (source === 'preview') {
+      const { url } = await findPreview(song);
+      if (!alive()) return;
+      const audio = new Audio(url);
+      const btn = button('▶ Reproducir', () => (audio.paused ? audio.play().catch(onFail) : audio.pause()));
+      audio.onplay = () => (btn.textContent = '⏸ Pausar');
+      audio.onpause = () => (btn.textContent = '▶ Reproducir');
+      audio.onerror = () => { forgetPreview(song.id); onFail(); };
+      btn.className = 'big';
+      box.textContent = '';
+      box.appendChild(btn);
+      box.stop = () => audio.pause();
+    } else if (source === 'youtube') {
+      const YT = await loadYouTube();
+      if (!alive()) return;
+      box.textContent = '';
+      const target = document.createElement('div');
+      box.appendChild(target);
+      const player = new YT.Player(target, {
+        width: '100%', height: '220', videoId: song.youtube_id,
+        playerVars: { playsinline: 1, rel: 0, origin: location.origin },
+        events: { onError: () => alive() && onFail() }, // 100/101/150 = no disponible o sin embed
+      });
+      box.stop = () => player.pauseVideo && player.pauseVideo();
+    } else {
+      const frame = document.createElement('iframe');
+      frame.src = source === 'spotify' ? `https://open.spotify.com/embed/track/${song.spotify_id}` : appleEmbed(song.apple_url);
+      frame.allow = 'autoplay; encrypted-media';
+      frame.height = source === 'spotify' ? 152 : 175;
+      frame.title = 'Reproductor';
+      box.textContent = '';
+      box.appendChild(frame);
+    }
+  } catch { if (alive()) onFail(); }
+}
+
+function forgetPreview(id) {
+  const cache = store.get('previews', {});
+  delete cache[id];
+  store.set('previews', cache);
+}
+
+
+const app = document.getElementById('app');
+let catalog = { songs: [], errors: [], source: '' };
+let game = store.get('game');
+let names = store.get('names', ['Jugador 1', 'Jugador 2']);
+let platform = store.get('platform', 'preview');
+let failed = [], revealed = false, armed = false, message = '';
+
+function el(tag, props = {}, ...kids) {
+  const n = Object.assign(document.createElement(tag), props);
+  kids.flat().filter((k) => k != null && k !== false).forEach((k) => n.append(k));
+  return n;
+}
+const btn = (label, onclick, className = '') => el('button', { textContent: label, onclick, className });
+const save = () => (game ? store.set('game', game) : store.del('game'));
+const resetCard = () => { failed = []; revealed = false; armed = false; };
+
+function render() {
+  const old = app.querySelector('.player');
+  if (old && old.stop) old.stop();
+  app.textContent = '';
+  app.append(header());
+  if (message) app.append(el('p', { className: 'notice', textContent: message }));
+  app.append(...(game ? gameView() : setupView()));
+}
+
+function header() {
+  const select = el('select', { onchange: (e) => { platform = e.target.value; store.set('platform', platform); resetCard(); render(); } },
+    Object.entries(PLATFORMS).map(([value, p]) => el('option', { value, textContent: p.label })));
+  select.value = platform;
+  return el('header', {}, el('h1', { textContent: '🎵 Línea del Tiempo' }), el('label', {}, 'Fuente: ', select));
+}
+
+function setupView() {
+  const rows = names.map((name, i) => el('div', { className: 'row' },
+    el('input', { value: name, maxLength: 20, ariaLabel: 'Nombre del jugador', oninput: (e) => { names[i] = e.target.value; store.set('names', names); } }),
+    names.length > 1 ? btn('✕', () => { names.splice(i, 1); store.set('names', names); render(); }) : null));
+  const file = el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async (e) => {
+    try {
+      catalog = { ...importCatalog(await e.target.files[0].text()), source: 'JSON importado' };
+      message = `Importadas ${catalog.songs.length} canciones.`;
+    } catch (err) { message = 'No se pudo importar: ' + err.message; }
+    render();
+  } });
+  return [
+    el('section', {}, el('h2', { textContent: 'Jugadores' }), rows,
+      btn('+ Agregar jugador', () => { names.push(`Jugador ${names.length + 1}`); store.set('names', names); render(); }),
+      btn('Empezar partida', () => {
+        try { game = newGame(names.map((n, i) => n.trim() || `Jugador ${i + 1}`), catalog.songs); message = ''; resetCard(); save(); }
+        catch (err) { message = err.message; }
+        render();
+      }, 'primary')),
+    el('section', {}, el('h2', { textContent: 'Catálogo' }),
+      el('p', { textContent: `${catalog.songs.length} canciones · ${catalog.source}` }),
+      catalog.errors.length ? el('details', {}, el('summary', { textContent: `${catalog.errors.length} filas omitidas` }), catalog.errors.map((t) => el('div', { textContent: t }))) : null,
+      btn('Actualizar', () => load(true)), btn('Importar JSON', () => file.click()), btn('Exportar JSON', () => exportCatalog(catalog.songs)), file),
+  ];
+}
+
+// Sin ID para la plataforma elegida: el DJ puede buscarla en la app (la pantalla revela la respuesta).
+const SEARCH = {
+  youtube: (q) => 'https://www.youtube.com/results?search_query=' + q,
+  spotify: (q) => 'https://open.spotify.com/search/' + q,
+  apple: (q) => 'https://music.apple.com/mx/search?term=' + q,
+};
+function djLink() {
+  const song = game.current;
+  if (!SEARCH[platform] || PLATFORMS[platform].has(song)) return null;
+  return el('a', { href: SEARCH[platform](encodeURIComponent(`${song.artista} ${song.titulo}`)), target: '_blank', rel: 'noopener',
+    textContent: `DJ: buscar en ${PLATFORMS[platform].label} (muestra la respuesta)` });
+}
+
+function playerBox() {
+  const source = chooseSource(game.current, platform, failed);
+  if (!source) return el('p', { className: 'notice', textContent: 'No hay audio para esta carta. Cámbiala.' });
+  const note = source !== platform ? el('p', { className: 'muted', textContent: `Usando respaldo: ${PLATFORMS[source].label}` }) : null;
+  const box = el('div', { className: 'player' });
+  const fail = () => { failed.push(source); armed = false; render(); };
+  // Los reproductores de terceros muestran título y portada: se cargan solo cuando nadie más mira.
+  if (source !== 'preview' && !armed) {
+    return el('div', {}, note,
+      el('p', { className: 'notice', textContent: '⚠️ Este reproductor muestra la respuesta. Pásale el teléfono a quien NO juega este turno: que dé play y lo ponga boca abajo.' }),
+      btn('Soy el DJ: cargar', () => { armed = true; render(); }));
+  }
+  setTimeout(() => mount(box, source, game.current, fail), 0);
+  return el('div', {}, note, box, btn('No suena: probar otra fuente', fail, 'link'));
+}
+
+function card(c) {
+  return el('div', { className: 'card' }, el('b', { textContent: c.anio }), el('span', { textContent: c.titulo }), el('small', { textContent: c.artista }));
+}
+
+function gameView() {
+  const me = game.players[game.turn];
+  const listening = game.phase === 'listen';
+  const scores = el('ul', { className: 'scores' }, game.players.map((p, i) =>
+    el('li', { className: i === game.turn ? 'active' : '', textContent: `${p.name}: ${p.timeline.length}/${META}` })));
+
+  const top = el('section', {}, el('h2', { textContent: `Turno de ${me.name}` }));
+  if (listening) {
+    // La respuesta solo entra al DOM al pedirla
+    const hint = el('div', {}, revealed ? card(game.current) : null);
+    const toggle = btn(revealed ? 'Ocultar pista' : 'Revelar (spoiler)', () => {
+      revealed = !revealed;
+      toggle.textContent = revealed ? 'Ocultar pista' : 'Revelar (spoiler)';
+      hint.textContent = '';
+      if (revealed) hint.append(card(game.current));
+    });
+    top.append(playerBox(), djLink() || '', toggle,
+      btn('Cambiar canción', () => { skipSong(game); resetCard(); save(); render(); }), hint);
+  } else {
+    const link = el('a', { target: '_blank', rel: 'noopener', textContent: 'Escúchala en Apple Music', hidden: true });
+    findPreview(game.current).then((p) => { if (p.store) { link.href = p.store; link.hidden = false; } }).catch(() => {});
+    top.append(el('p', { className: game.result.ok ? 'ok' : 'bad', textContent: game.result.ok ? '✅ ¡Correcto! La carta es tuya.' : '❌ No va ahí. La carta se descarta.' }), card(game.current), link);
+    if (!game.winner) top.append(btn('Siguiente turno', () => { nextTurn(game); resetCard(); save(); render(); }, 'primary'));
+  }
+  if (game.winner) top.append(el('p', { className: 'ok', textContent: `🏆 Gana ${game.winner}` }));
+
+  const line = el('div', { className: 'timeline' });
+  const t = me.timeline;
+  for (let i = 0; i <= t.length; i++) {
+    if (listening) {
+      const label = i === 0 ? `Antes de ${t[0].anio}` : i === t.length ? `Después de ${t[i - 1].anio}` : `Aquí: ${t[i - 1].anio}–${t[i].anio}`;
+      line.append(btn(label, () => { place(game, i); save(); render(); }, 'gap'));
+    }
+    if (i < t.length) line.append(card(t[i]));
+  }
+
+  return [scores, top, el('section', {}, el('h2', { textContent: 'Tu línea de tiempo' }), line),
+    btn(game.winner ? 'Nueva partida' : 'Reiniciar partida', () => {
+      if (game.winner || confirm('¿Borrar la partida actual?')) { game = null; resetCard(); save(); render(); }
+    })];
+}
+
+async function load(refresh) {
+  message = 'Cargando catálogo…'; render();
+  try { catalog = await loadCatalog({ refresh }); message = catalog.warning || ''; }
+  catch (e) { message = 'No se pudo cargar el catálogo: ' + e.message; }
+  render();
+}
+
+load(false);
+
+</script>
 </body>
 </html>
